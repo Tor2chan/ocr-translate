@@ -1,0 +1,169 @@
+<div class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-xl">
+  <!-- Toolbar -->
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5">
+    <div class="flex items-center gap-2 text-xs text-slate-400">
+      <i class="pi pi-image text-indigo-400"></i>
+      <span>หน้า {{ pageNumber }} / {{ totalPages }}</span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        (click)="translateCurrentPage()"
+        [disabled]="isTranslating"
+        class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <i class="pi" [ngClass]="isTranslating ? 'pi-spin pi-spinner' : 'pi-language'"></i>
+        แปลข้อความ
+      </button>
+      <button
+        type="button"
+        (click)="toggleTranslation()"
+        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800"
+      >
+        <i class="pi" [ngClass]="showTranslation ? 'pi-eye-slash' : 'pi-eye'"></i>
+        {{ showTranslation ? 'ซ่อนคำแปล' : 'แสดงคำแปล' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- OCR controls -->
+  <div class="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900/60 px-4 py-2">
+    <select
+      [value]="ocrLang"
+      (change)="setOcrLang($event)"
+      class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-slate-300 focus:border-indigo-500 focus:outline-none"
+      aria-label="ภาษา OCR"
+    >
+      <option *ngFor="let lang of ocrLanguages" [value]="lang.code">{{ lang.label }}</option>
+    </select>
+
+    <label
+      class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 px-2 py-1.5 text-xs text-slate-300 transition hover:bg-slate-800"
+      title="อ่านตัวอักษรอังกฤษในรูปด้วย (แนะนำถ้ารูปมีข้อความปนกัน)"
+    >
+      <input
+        type="checkbox"
+        [checked]="includeEnglish"
+        (change)="toggleEnglish($event)"
+        class="accent-indigo-500"
+      />
+      รวมอังกฤษ
+    </label>
+
+    <button
+      type="button"
+      (click)="runOcr()"
+      [disabled]="isOcrRunning || !displayUrl || imageFailed"
+      class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-800 bg-indigo-950/60 px-3 py-1.5 text-xs font-medium text-indigo-300 transition hover:bg-indigo-900/60 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <i class="pi" [ngClass]="isOcrRunning ? 'pi-spin pi-spinner' : 'pi-search'"></i>
+      อ่านข้อความในภาพ (OCR)
+    </button>
+
+    <label
+      class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800"
+      title="ใช้เมื่อรูปจาก URL ถูกบล็อก CORS"
+    >
+      <i class="pi pi-upload"></i>
+      อัปโหลดรูป
+      <input type="file" accept="image/*" class="hidden" (change)="onFileSelected($event)" aria-label="อัปโหลดรูปภาพ" />
+    </label>
+
+    <span *ngIf="isOcrRunning" class="text-xs text-slate-400">
+      {{ ocrStatus }} {{ ocrProgress }}%
+    </span>
+    <span *ngIf="!isOcrRunning" class="text-xs text-slate-600">ครั้งแรกต้องโหลดโมเดล OCR</span>
+  </div>
+
+  <!-- OCR progress bar -->
+  <div *ngIf="isOcrRunning" class="h-1 w-full bg-slate-800">
+    <div class="h-1 bg-indigo-500 transition-all" [style.width.%]="ocrProgress"></div>
+  </div>
+
+  <!-- OCR error -->
+  <p *ngIf="ocrError" class="border-b border-slate-800 bg-rose-950/40 px-4 py-2 text-xs text-rose-300">
+    <i class="pi pi-exclamation-circle"></i>
+    {{ ocrError }}
+  </p>
+
+  <!-- Page area -->
+  <div class="relative flex min-h-[360px] items-center justify-center bg-slate-950 p-3">
+    <img
+      #pageImage
+      *ngIf="displayUrl && !imageFailed"
+      [src]="displayUrl"
+      [alt]="'มังฮวาหน้าที่ ' + pageNumber"
+      class="max-h-[70vh] w-auto max-w-full rounded-lg object-contain"
+      (load)="onImageLoad()"
+      (error)="onImageError()"
+    />
+
+    <div *ngIf="!displayUrl || imageFailed" class="flex flex-col items-center gap-3 px-6 py-16 text-center text-slate-500">
+      <i class="pi pi-image text-4xl"></i>
+      <p class="text-sm">ไม่พบรูปภาพสำหรับหน้านี้</p>
+      <p class="text-xs text-slate-600">ใส่ URL รูปภาพมังฮวา หรืออัปโหลดรูปเพื่อแสดงผล</p>
+    </div>
+
+    <!-- Translation overlay -->
+    <div
+      *ngIf="showTranslation"
+      class="absolute inset-x-3 bottom-3 rounded-xl border border-slate-700 bg-slate-900/95 p-3 shadow-lg backdrop-blur"
+    >
+      <div class="mb-1 flex items-center justify-between gap-3">
+        <span class="text-[10px] font-medium tracking-wide text-slate-400 uppercase">
+          {{ isTranslated ? 'คำแปล' : 'ข้อความจากภาพ' }}
+        </span>
+        <button
+          type="button"
+          (click)="copyTranslation()"
+          class="shrink-0 rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+          aria-label="คัดลอกข้อความ"
+        >
+          <i class="pi pi-copy"></i>
+        </button>
+      </div>
+      <p class="text-sm leading-relaxed text-slate-200">
+        {{ currentText || 'ยังไม่มีข้อความสำหรับแปล' }}
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Translation of the OCR result, always into Thai -->
+<div
+  *ngIf="isTranslatingImage || imageTranslation || imageTranslationError"
+  class="mt-3 rounded-2xl border border-slate-800 bg-slate-900 p-4 shadow-xl"
+>
+  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+    <h3 class="flex items-center gap-2 text-sm font-semibold text-slate-200">
+      <i class="pi pi-language text-indigo-400"></i>
+      คำแปลจากภาพ
+    </h3>
+    <span class="rounded-full bg-indigo-950 px-2 py-0.5 text-[10px] font-medium text-indigo-300">
+      {{ translationSourceLabel }} → ไทย
+    </span>
+  </div>
+
+  <div *ngIf="isTranslatingImage" class="flex items-center gap-2 text-sm text-slate-400">
+    <i class="pi pi-spin pi-spinner text-xs"></i>
+    กำลังแปลเป็นไทย...
+  </div>
+
+  <div *ngIf="imageTranslation" class="flex items-start justify-between gap-3">
+    <p class="text-sm leading-relaxed text-slate-200">{{ imageTranslation }}</p>
+    <button
+      type="button"
+      (click)="copyImageTranslation()"
+      class="shrink-0 rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+      aria-label="คัดลอกคำแปล"
+    >
+      <i class="pi pi-copy"></i>
+    </button>
+  </div>
+
+  <p *ngIf="imageTranslationError" class="text-xs text-rose-400">
+    <i class="pi pi-exclamation-circle"></i>
+    {{ imageTranslationError }}
+  </p>
+</div>

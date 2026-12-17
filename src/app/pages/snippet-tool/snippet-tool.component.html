@@ -1,0 +1,235 @@
+<div class="flex min-h-screen flex-col bg-slate-950 text-slate-100">
+  <!-- Header -->
+  <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/80 px-4 py-3 backdrop-blur">
+    <div class="flex items-center gap-3">
+      <div class="rounded-lg bg-indigo-600 p-2">
+        <i class="pi pi-crop text-lg"></i>
+      </div>
+      <div>
+        <h1 class="text-base font-bold">Snippet Translator</h1>
+        <p class="text-xs text-slate-400">ครอปข้อความจากภาพ แล้วแปลเป็นไทยทันที</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select
+        [value]="ocrLang"
+        (change)="setOcrLang($event)"
+        class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-slate-300 focus:border-indigo-500 focus:outline-none"
+        aria-label="ภาษาเริ่มต้นของ OCR"
+      >
+        <option *ngFor="let lang of ocrLanguages" [value]="lang.code">{{ lang.label }}</option>
+      </select>
+      <label
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 px-2 py-1.5 text-xs text-slate-300 transition hover:bg-slate-800"
+        title="อ่านตัวอักษรอังกฤษในรูปด้วย (แนะนำถ้ารูปมีข้อความปนกัน)"
+      >
+        <input
+          type="checkbox"
+          [checked]="includeEnglish"
+          (change)="toggleEnglish($event)"
+          class="accent-indigo-500"
+        />
+        รวมอังกฤษ
+      </label>
+      <select
+        [value]="targetLang"
+        (change)="setTargetLang($event)"
+        class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-slate-300 focus:border-indigo-500 focus:outline-none"
+        aria-label="ภาษาเป้าหมาย"
+      >
+        <option *ngFor="let lang of targetLanguages" [value]="lang.code">{{ lang.label }}</option>
+      </select>
+      <a
+        routerLink="/reader"
+        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800"
+      >
+        <i class="pi pi-book"></i>
+        โหมดอ่านมังฮวา
+      </a>
+    </div>
+  </header>
+
+  <!-- Workspace -->
+  <main class="flex flex-1 flex-col items-center justify-center gap-5 p-6">
+    <div *ngIf="!croppedImage" class="flex max-w-md flex-col items-center gap-4 py-16 text-center">
+      <i class="pi pi-window-maximize text-6xl text-slate-700"></i>
+      <h2 class="text-lg font-semibold">จับภาพส่วนที่อยากแปล</h2>
+      <p class="text-sm text-slate-400">
+        แคปหน้าจอ วางจากคลิปบอร์ด หรือเลือกไฟล์รูป แล้วลากครอปเฉพาะข้อความ
+      </p>
+      <button
+        type="button"
+        (click)="openCropDialog()"
+        class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-950 transition hover:bg-indigo-500"
+      >
+        <i class="pi pi-crop"></i>
+        เริ่มครอป
+      </button>
+      <p class="text-xs text-slate-500">
+        หลังเปิดหน้าครอป กด <kbd class="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">Ctrl+V</kbd> เพื่อวางรูปได้เลย
+      </p>
+    </div>
+
+    <div *ngIf="croppedImage" class="flex flex-col items-center gap-3">
+      <img
+        [src]="croppedImage"
+        alt="รูปที่ครอปแล้ว"
+        class="max-h-72 max-w-full rounded-xl border border-slate-800 shadow-2xl"
+      />
+      <div class="flex gap-2">
+        <button
+          type="button"
+          (click)="openCropDialog()"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800"
+        >
+          <i class="pi pi-crop"></i>
+          ครอปใหม่
+        </button>
+        <button
+          type="button"
+          (click)="retry()"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800"
+        >
+          <i class="pi pi-refresh"></i>
+          แปลใหม่
+        </button>
+      </div>
+    </div>
+
+    <!-- OCR settings -->
+    <div class="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+      <button
+        type="button"
+        (click)="settingsOpen = !settingsOpen"
+        class="flex w-full items-center justify-between text-xs font-medium text-slate-400 transition hover:text-slate-200"
+      >
+        <span class="inline-flex items-center gap-2">
+          <i class="pi pi-cog"></i>
+          ตั้งค่า OCR
+        </span>
+        <i class="pi" [ngClass]="settingsOpen ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+      </button>
+
+      <div *ngIf="settingsOpen" class="mt-3 space-y-2">
+        <label class="flex cursor-pointer items-start gap-2 text-xs text-slate-300">
+          <input
+            type="checkbox"
+            [checked]="typhoonSvc.enabled"
+            (change)="toggleTyphoon($event)"
+            class="mt-0.5 accent-indigo-500"
+          />
+          <span>
+            ใช้ Typhoon OCR สำหรับภาษาไทย
+            <span class="text-slate-500">(แม่นกว่าสำหรับไทย)</span>
+          </span>
+        </label>
+
+        <input
+          *ngIf="typhoonSvc.enabled"
+          type="password"
+          [value]="typhoonSvc.apiKey"
+          (change)="saveTyphoonKey($event)"
+          placeholder="Typhoon API key"
+          class="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
+          aria-label="Typhoon API key"
+        />
+
+        <p class="text-[10px] leading-relaxed text-slate-500">
+          Typhoon OCR ฟรี 20 ครั้ง/นาที ต้องมี API key จาก opentyphoon.ai – key ถูกเก็บไว้ในเครื่องนี้เท่านั้น
+          และจะถูกใช้เมื่อเลือกภาษา OCR เป็น “ไทย”
+        </p>
+
+        <div class="space-y-1 border-t border-slate-800 pt-2">
+          <label class="block text-[10px] text-slate-500" for="manga-ocr-url">
+            MangaOCR service URL (ใช้กับตัวเลือก “ญี่ปุ่น (MangaOCR)”)
+          </label>
+          <input
+            id="manga-ocr-url"
+            type="text"
+            [value]="mangaOcrSvc.serviceUrl"
+            (change)="saveMangaOcrUrl($event)"
+            placeholder="http://localhost:8000"
+            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
+          />
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Translation popup -->
+  <div
+    *ngIf="popupVisible"
+    class="fixed z-40 w-[min(380px,calc(100vw-24px))] rounded-xl border border-slate-700 bg-slate-900/95 p-3 shadow-2xl backdrop-blur"
+    [style.left.px]="popupPosition.left"
+    [style.top.px]="popupPosition.top"
+  >
+    <div class="mb-2 flex items-center justify-between gap-2">
+      <span
+        *ngIf="translationSource"
+        class="rounded-full bg-indigo-950 px-2 py-0.5 text-[10px] font-medium text-indigo-300"
+      >
+        {{ sourceLabel }} → {{ targetLabel }}
+      </span>
+      <span *ngIf="!translationSource" class="text-[10px] text-slate-500">กำลังตรวจภาษา...</span>
+
+      <div class="flex items-center gap-1">
+        <button
+          *ngIf="translation"
+          type="button"
+          (click)="copyTranslation()"
+          class="rounded-md p-1 text-slate-500 transition hover:bg-slate-800 hover:text-slate-300"
+          aria-label="คัดลอกคำแปล"
+        >
+          <i class="pi pi-copy text-xs"></i>
+        </button>
+        <button
+          type="button"
+          (click)="closePopup()"
+          class="rounded-md p-1 text-slate-500 transition hover:bg-slate-800 hover:text-slate-300"
+          aria-label="ปิด"
+        >
+          <i class="pi pi-times text-xs"></i>
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="stage === 'ocr' || stage === 'translate'" class="flex items-center gap-2 text-xs text-slate-400">
+      <i class="pi pi-spin pi-spinner text-xs"></i>
+      <span>{{ statusText }}</span>
+      <span *ngIf="stage === 'ocr'">{{ ocrProgress }}%</span>
+    </div>
+
+    <div *ngIf="stage === 'error'" class="text-xs text-rose-400">
+      <i class="pi pi-exclamation-circle"></i>
+      {{ errorMessage }}
+      <button type="button" (click)="retry()" class="ml-1 underline transition hover:text-rose-300">
+        ลองใหม่
+      </button>
+    </div>
+
+    <p *ngIf="ocrText && stage !== 'error'" class="mb-1 line-clamp-2 text-[11px] text-slate-500">
+      {{ ocrText }}
+    </p>
+
+    <p *ngIf="translation" class="text-sm leading-relaxed text-slate-100">{{ translation }}</p>
+
+    <div *ngIf="stage === 'done'" class="mt-2 flex justify-end">
+      <button
+        type="button"
+        (click)="retry()"
+        class="inline-flex items-center gap-1 text-[11px] text-slate-500 transition hover:text-slate-300"
+      >
+        <i class="pi pi-refresh"></i>
+        แปลใหม่
+      </button>
+    </div>
+  </div>
+
+  <app-crop-dialog
+    *ngIf="showCropDialog"
+    [initialImage]="pendingPaste"
+    (closed)="closeCropDialog()"
+    (cropped)="onCropped($event)"
+  />
+</div>

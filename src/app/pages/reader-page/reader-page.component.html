@@ -1,0 +1,191 @@
+<div class="min-h-screen bg-slate-950 text-slate-100">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/90 backdrop-blur">
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div class="flex min-w-0 items-center gap-3">
+        <div class="rounded-lg bg-indigo-600 p-2">
+          <i class="pi pi-book text-lg"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="truncate text-base font-bold">{{ currentChapter.title }}</h1>
+          <p class="text-xs text-slate-400">
+            ตอนที่ {{ currentChapter.number }} · หน้า {{ currentPage }} / {{ totalPages }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Page navigation -->
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          (click)="previousPage()"
+          [disabled]="!canGoPrevious()"
+          class="rounded-lg p-2 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          aria-label="หน้าก่อนหน้า"
+        >
+          <i class="pi pi-chevron-left"></i>
+        </button>
+        <span class="min-w-16 text-center text-sm text-slate-300">{{ currentPage }} / {{ totalPages }}</span>
+        <button
+          type="button"
+          (click)="nextPage()"
+          [disabled]="!canGoNext()"
+          class="rounded-lg p-2 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          aria-label="หน้าถัดไป"
+        >
+          <i class="pi pi-chevron-right"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-4 pb-3">
+      <button
+        type="button"
+        (click)="openUrlDialog()"
+        class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500"
+      >
+        <i class="pi pi-link"></i>
+        ใส่ URL มังฮวา
+      </button>
+
+      <button
+        type="button"
+        *ngIf="mangaFromUrl"
+        (click)="clearUrlManga()"
+        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800"
+      >
+        <i class="pi pi-undo"></i>
+        กลับใช้บทที่เก็บไว้
+      </button>
+
+      <select
+        *ngIf="chapters.length > 1 && !mangaFromUrl"
+        [value]="currentChapter.id"
+        (change)="switchChapter($event)"
+        class="ml-auto max-w-52 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-300 focus:border-indigo-500 focus:outline-none"
+        aria-label="เลือกตอน"
+      >
+        <option *ngFor="let chapter of chapters" [value]="chapter.id">{{ chapter.title }}</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- Main content -->
+  <main class="mx-auto max-w-5xl space-y-4 px-4 py-6">
+    <!-- Embedded external page -->
+    <section
+      *ngIf="isIframe && safeUrl"
+      class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-xl"
+    >
+      <div class="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-2 text-xs text-slate-400">
+        <span class="truncate">{{ mangaFromUrl?.title }}</span>
+        <a
+          [href]="mangaFromUrl?.sourceUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex shrink-0 items-center gap-1 text-indigo-400 hover:text-indigo-300"
+        >
+          เปิดในแท็บใหม่
+          <i class="pi pi-external-link"></i>
+        </a>
+      </div>
+      <iframe
+        [src]="safeUrl"
+        title="เนื้อหามังฮวาจาก URL"
+        class="h-[70vh] w-full bg-white"
+        referrerpolicy="no-referrer"
+      ></iframe>
+      <p class="border-t border-slate-800 px-4 py-2 text-xs text-slate-500">
+        บางเว็บไซต์ไม่อนุญาตให้แสดงในกรอบ (iframe) – หากหน้าว่างให้กด “เปิดในแท็บใหม่”
+      </p>
+    </section>
+
+    <p
+      *ngIf="isIframe"
+      class="rounded-xl border border-amber-900/60 bg-amber-950/30 px-4 py-2 text-xs text-amber-300"
+    >
+      <i class="pi pi-info-circle"></i>
+      โหมดฝังเว็บ: OCR อ่านเนื้อหาใน iframe ไม่ได้ – ถ้าต้องการ OCR/แปล ให้อัปโหลดรูปจากหน้านั้นในกล่องด้านล่าง
+    </p>
+
+    <!-- Manga viewer (always visible so OCR / translate controls stay available) -->
+    <app-manga-viewer
+      [pageUrl]="currentPageUrl"
+      [pageNumber]="currentPage"
+      [totalPages]="totalPages"
+    />
+
+    <!-- Translation tool -->
+    <app-translation-tool
+      [showInlineTranslation]="true"
+      [showPopupTranslation]="true"
+      (wordSelected)="onWordSelected($event)"
+    />
+  </main>
+
+  <!-- URL dialog -->
+  <div
+    *ngIf="showUrlDialog"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+    (click)="closeUrlDialog()"
+  >
+    <div
+      class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="mb-4 flex items-center justify-between">
+        <h3 class="flex items-center gap-2 text-base font-bold">
+          <i class="pi pi-link text-indigo-400"></i>
+          ใส่ URL มังฮวา
+        </h3>
+        <button
+          type="button"
+          (click)="closeUrlDialog()"
+          class="rounded-md p-1 text-slate-500 transition hover:bg-slate-800 hover:text-slate-300"
+          aria-label="ปิด"
+        >
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
+
+      <label class="mb-2 block text-sm text-slate-300" for="manga-url">URL ของมังฮวา</label>
+      <textarea
+        #urlField
+        id="manga-url"
+        [(ngModel)]="urlInput"
+        (keydown.enter)="$event.preventDefault(); loadMangaFromUrl()"
+        rows="3"
+        class="w-full resize-y rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-sm text-slate-200 placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
+        placeholder="https://example.com/manga/page-1.jpg"
+        aria-label="URL ของมังฮวา"
+      ></textarea>
+
+      <p class="mt-2 text-xs text-slate-500">
+        ใส่ URL รูปภาพมังฮวาได้หลายหน้าคั่นด้วยบรรทัดใหม่ – หรือใส่ URL หน้าเว็บเพื่อฝังแบบ iframe
+      </p>
+      <p *ngIf="urlError" class="mt-2 text-xs text-rose-400">
+        <i class="pi pi-exclamation-circle"></i>
+        {{ urlError }}
+      </p>
+
+      <div class="mt-4 flex gap-2">
+        <button
+          type="button"
+          (click)="loadMangaFromUrl()"
+          [disabled]="isResolvingUrl"
+          class="flex-1 rounded-lg bg-indigo-600 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-60"
+        >
+          {{ isResolvingUrl ? 'กำลังตรวจสอบ URL...' : 'โหลดมังฮวา' }}
+        </button>
+        <button
+          type="button"
+          (click)="closeUrlDialog()"
+          class="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800"
+        >
+          ยกเลิก
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,65 @@
+{
+  "name": "snippet-translator-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Snippet Translator – crop text from an image and translate it to Thai",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.snippettranslator.app",
+    "productName": "SnippetTranslator",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "server.js",
+      "preload.js",
+      "overlay.html",
+      "overlay.js",
+      "overlay-preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist/manga-reader/browser",
+        "to": "webapp"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "extraResources": [
+        {
+          "from": "sidecar/win/manga-ocr-service",
+          "to": "manga-ocr-service"
+        }
+      ],
+      "artifactName": "SnippetTranslator-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "extraResources": [
+        {
+          "from": "sidecar/linux/manga-ocr-service",
+          "to": "manga-ocr-service"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}
